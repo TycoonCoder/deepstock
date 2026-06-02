@@ -1,0 +1,11 @@
+node_modules/
+__pycache__/
+*.pyc
+checkpoints/
+checkpoints_v5/
+checkpoints_v7/
+checkpoints_v7_compact/
+data_v6_10y/
+venv/
+*.egg-info/
+.env

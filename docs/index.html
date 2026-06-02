@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DeepStock v7 — AI Stock Analysis</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--bg:#0a0e17;--card:#111827;--border:#1e293b;--text:#e2e8f0;--dim:#64748b;--green:#10b981;--red:#ef4444;--yellow:#f59e0b;--blue:#3b82f6;--purple:#8b5cf6}
+body{font-family:'Inter',-apple-system,BlinkMacSystemFont,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden}
+.container{max-width:1200px;margin:0 auto;padding:20px}
+header{text-align:center;padding:40px 0 30px;border-bottom:1px solid var(--border);margin-bottom:30px}
+header h1{font-size:2.2rem;font-weight:800;background:linear-gradient(135deg,#3b82f6,#8b5cf6);-webkit-background-clip:text;-webkit-text-fill-color:transparent;margin-bottom:8px}
+header p{color:var(--dim);font-size:.95rem}
+.stats-bar{display:flex;gap:16px;justify-content:center;flex-wrap:wrap;margin-top:16px}
+.stat{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:8px 16px;text-align:center}
+.stat .val{font-size:1.1rem;font-weight:700;color:var(--blue)}
+.stat .lbl{font-size:.7rem;color:var(--dim);text-transform:uppercase;letter-spacing:.5px}
+.controls{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:24px}
+.controls select,.controls button{background:var(--card);border:1px solid var(--border);color:var(--text);padding:10px 16px;border-radius:8px;font-size:.9rem;cursor:pointer}
+.controls button{background:linear-gradient(135deg,#3b82f6,#8b5cf6);border:none;font-weight:600;transition:transform .1s}
+.controls button:hover{transform:scale(1.03)}
+.controls button:active{transform:scale(.97)}
+.overall{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:24px;margin-bottom:24px;text-align:center}
+.overall .rec{font-size:2.5rem;font-weight:900;margin:12px 0}
+.overall .rec.buy{color:var(--green)}
+.overall .rec.sell{color:var(--red)}
+.overall .rec.hold{color:var(--yellow)}
+.overall .scores{display:flex;gap:24px;justify-content:center;margin-top:8px}
+.overall .score-bar{width:120px;height:8px;background:#1e293b;border-radius:4px;overflow:hidden;margin-top:4px}
+.overall .score-fill{height:100%;border-radius:4px;transition:width .5s}
+.horizons{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;margin-bottom:30px}
+.h-card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:20px;transition:border-color .2s}
+.h-card:hover{border-color:var(--blue)}
+.h-card .h-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+.h-card .h-label{font-size:.85rem;color:var(--dim);text-transform:uppercase;letter-spacing:.5px}
+.h-card .h-rec{font-size:1.1rem;font-weight:700;padding:4px 12px;border-radius:6px}
+.h-card .h-rec.buy{background:rgba(16,185,129,.15);color:var(--green)}
+.h-card .h-rec.sell{background:rgba(239,68,68,.15);color:var(--red)}
+.h-card .h-rec.hold{background:rgba(245,158,11,.15);color:var(--yellow)}
+.prob-bar{display:flex;height:22px;border-radius:4px;overflow:hidden;margin:10px 0}
+.prob-bar div{display:flex;align-items:center;justify-content:center;font-size:.65rem;font-weight:600;min-width:24px;transition:width .4s}
+.prob-sell{background:var(--red)}
+.prob-hold{background:var(--dim)}
+.prob-buy{background:var(--green)}
+.h-detail{display:flex;justify-content:space-between;font-size:.8rem;color:var(--dim);margin-top:8px}
+.h-detail .val{color:var(--text);font-weight:600}
+.ret-bar{height:6px;background:#1e293b;border-radius:3px;margin:6px 0;overflow:hidden;position:relative}
+.ret-bar .fill{height:100%;border-radius:3px;transition:width .4s}
+.conf-gauge{width:100%;height:4px;background:#1e293b;border-radius:2px;margin-top:6px}
+.conf-gauge .fill{height:100%;border-radius:2px;background:var(--purple);transition:width .4s}
+.model-info{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:20px;margin-top:20px}
+.model-info h3{color:var(--blue);margin-bottom:12px;font-size:.95rem}
+.model-info .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
+.model-info .mi-item{font-size:.8rem;color:var(--dim)}
+.model-info .mi-item .mi-val{color:var(--text);font-weight:600}
+.feature-panel{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:20px;margin-bottom:24px}
+.feature-panel h3{color:var(--blue);margin-bottom:12px;font-size:.95rem}
+.feature-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}
+.feat-slider label{display:block;font-size:.7rem;color:var(--dim);margin-bottom:2px}
+.feat-slider input{width:100%;accent-color:var(--blue)}
+.feat-slider .feat-val{font-size:.7rem;color:var(--text);float:right}
+.loading{display:none;text-align:center;padding:40px;color:var(--dim)}
+.loading.show{display:block}
+footer{text-align:center;padding:30px 0;color:var(--dim);font-size:.75rem;border-top:1px solid var(--border);margin-top:30px}
+@media(max-width:640px){
+  header h1{font-size:1.5rem}
+  .overall .rec{font-size:1.8rem}
+  .horizons{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>DeepStock v7</h1>
+    <p>AI-Powered Stock Analysis — 411K Parameter Neural Network</p>
+    <div class="stats-bar">
+      <div class="stat"><div class="val">411K</div><div class="lbl">Parameters</div></div>
+      <div class="stat"><div class="val">6</div><div class="lbl">Horizons</div></div>
+      <div class="stat"><div class="val">12</div><div class="lbl">Sectors</div></div>
+      <div class="stat"><div class="val">57.4%</div><div class="lbl">Composite</div></div>
+    </div>
+  </header>
+
+  <div class="controls">
+    <select id="sampleSelect"><option value="">Select a stock profile...</option></select>
+    <select id="sectorSelect"></select>
+    <button onclick="runPrediction()">Analyze</button>
+    <button onclick="randomizeFeatures()">Random</button>
+  </div>
+
+  <div class="feature-panel">
+    <h3>Feature Adjustments</h3>
+    <div class="feature-grid" id="featureSliders"></div>
+  </div>
+
+  <div class="loading" id="loading">Loading model weights...</div>
+
+  <div class="overall" id="overall" style="display:none">
+    <div style="font-size:.8rem;color:var(--dim);text-transform:uppercase;letter-spacing:1px">Overall Recommendation</div>
+    <div class="rec" id="overallRec">—</div>
+    <div class="scores">
+      <div>
+        <div style="font-size:.75rem;color:var(--dim)">Weighted BUY</div>
+        <div style="font-weight:700;color:var(--green)" id="wBuy">0%</div>
+        <div class="score-bar"><div class="score-fill" id="wBuyBar" style="width:0;background:var(--green)"></div></div>
+      </div>
+      <div>
+        <div style="font-size:.75rem;color:var(--dim)">Weighted SELL</div>
+        <div style="font-weight:700;color:var(--red)" id="wSell">0%</div>
+        <div class="score-bar"><div class="score-fill" id="wSellBar" style="width:0;background:var(--red)"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="horizons" id="horizonCards"></div>
+
+  <div class="model-info">
+    <h3>Model Architecture</h3>
+    <div class="grid">
+      <div class="mi-item">Version: <span class="mi-val">v7 Compact</span></div>
+      <div class="mi-item">Hidden Dim: <span class="mi-val">128</span></div>
+      <div class="mi-item">Blocks: <span class="mi-val">4 Gated Residual</span></div>
+      <div class="mi-item">Feature Dim: <span class="mi-val">148</span></div>
+      <div class="mi-item">Epoch: <span class="mi-val">38 (best)</span></div>
+      <div class="mi-item">Focal Gamma: <span class="mi-val">2.0</span></div>
+      <div class="mi-item">1d Accuracy: <span class="mi-val">55.8%</span></div>
+      <div class="mi-item">5d Accuracy: <span class="mi-val">49.5%</span></div>
+      <div class="mi-item">30d Accuracy: <span class="mi-val">49.2%</span></div>
+      <div class="mi-item">90d Accuracy: <span class="mi-val">54.6%</span></div>
+      <div class="mi-item">180d Accuracy: <span class="mi-val">58.1%</span></div>
+      <div class="mi-item">365d Accuracy: <span class="mi-val">62.2%</span></div>
+    </div>
+  </div>
+
+  <footer>
+    DeepStock v7 — Built with PyTorch, runs in your browser with vanilla JS.<br>
+    411K params · FiLM conditioning · Group Attention · Multi-scale Horizon Heads · Focal Loss<br>
+    <span style="color:var(--dim)">This is a research model. Not financial advice.</span>
+  </footer>
+</div>
+
+<script type="module">
+import { MODEL_WEIGHTS } from './model_weights.js';
+import { DEMO_SAMPLES } from './demo_samples.js';
+
+// ── Math helpers ──
+function gelu(x){return .5*x*(1+Math.tanh(.7978845608*(x+.044715*x*x*x)))}
+function sigmoid(x){return 1/(1+Math.exp(-Math.max(-500,Math.min(500,x))))}
+function softmax(a){const m=Math.max(...a),e=a.map(x=>Math.exp(x-m)),s=e.reduce((a,b)=>a+b);return e.map(x=>x/s)}
+function layerNorm(x,w,b){const n=x.length;let mu=0,v=0;for(let i=0;i<n;i++)mu+=x[i];mu/=n;for(let i=0;i<n;i++)v+=(x[i]-mu)**2;v/=n;const is=1/Math.sqrt(v+1e-5),o=new Float32Array(n);for(let i=0;i<n;i++)o[i]=w[i]*(x[i]-mu)*is+b[i];return o}
+function linear(x,W,b){const od=b.length,id=x.length,o=new Float32Array(od);for(let j=0;j<od;j++){let s=b[j];const off=j*id;for(let i=0;i<id;i++)s+=W[off+i]*x[i];o[j]=s}return o}
+function emb(idx,W,dim){return W.slice(idx*dim,idx*dim+dim)}
+
+function film(x,c,gW,gB,bW,bB){const g=linear(c,gW,gB),b=linear(c,bW,bB),o=new Float32Array(x.length);for(let i=0;i<x.length;i++)o[i]=g[i]*x[i]+b[i];return o}
+
+function groupAttn(x,qkvW,qkvB,oW,oB,nW,nB){
+  const B=4,D=x[0].length;
+  const xn=x.map(r=>layerNorm(r,nW,nB));
+  const q=[],k=[],v=[];
+  for(let b=0;b<B;b++){const qkv=linear(xn[b],qkvW,qkvB);q.push(qkv.slice(0,D));k.push(qkv.slice(D,2*D));v.push(qkv.slice(2*D,3*D))}
+  const sc=1/Math.sqrt(D),out=new Array(B);
+  for(let b=0;b<B;b++){const scs=new Float32Array(B);for(let j=0;j<B;j++){let d=0;for(let i=0;i<D;i++)d+=q[b][i]*k[j][i];scs[j]=d*sc}const p=softmax(Array.from(scs)),r=new Float32Array(D);for(let j=0;j<B;j++)for(let i=0;i<D;i++)r[i]+=p[j]*v[j][i];out[b]=r}
+  const res=new Array(B);for(let b=0;b<B;b++){const pr=linear(out[b],oW,oB);res[b]=new Float32Array(D);for(let i=0;i<D;i++)res[b][i]=x[b][i]+pr[i]}return res
+}
+
+function grBlock(x,nW,nB,m0W,m0B,m3W,m3B,gW,gB){
+  const hN=layerNorm(x,nW,nB),h=linear(hN,m0W,m0B);for(let i=0;i<h.length;i++)h[i]=gelu(h[i]);const h2=linear(h,m3W,m3B),g=linear(hN,gW,gB),o=new Float32Array(x.length);for(let i=0;i<x.length;i++)o[i]=x[i]+sigmoid(g[i])*h2[i];return o
+}
+
+function hHead(x,b0W,b0B,dW,dB,r0W,r0B,r2W,r2B,c0W,c0B,c2W,c2B){
+  const bn=linear(x,b0W,b0B);for(let i=0;i<bn.length;i++)bn[i]=gelu(bn[i]);
+  const dl=linear(bn,dW,dB);
+  let rm=linear(bn,r0W,r0B);for(let i=0;i<rm.length;i++)rm[i]=gelu(rm[i]);rm=linear(rm,r2W,r2B);
+  let cf=linear(bn,c0W,c0B);for(let i=0;i<cf.length;i++)cf[i]=gelu(cf[i]);cf=linear(cf,c2W,c2B);cf[0]=sigmoid(cf[0]);
+  return{dirLogits:dl,returnPred:rm[0],confidence:cf[0]}
+}
+
+// ── Main predict ──
+const HORIZONS=['1d','5d','30d','90d','180d','365d'];
+const HORIZON_DAYS=[1,5,30,90,180,365];
+const THRESHOLDS={'1d':[-1.5,2],'5d':[-2.5,3],'30d':[-4,5],'90d':[-8,10],'180d':[-12,15],'365d':[-18,22]};
+const WEIGHTS={'1d':.05,'5d':.1,'30d':.15,'90d':.2,'180d':.25,'365d':.25};
+const SECTORS=['Technology','Healthcare','Financials','Consumer Discretionary','Consumer Staples','Energy','Industrials','Materials','Real Estate','Utilities','Communication Services','Unknown'];
+const FEATURE_GROUPS=['Momentum','Volatility','Volume','Fundamentals','Macro'];
+
+function predict(features, horizonIdx, sectorIdx, w){
+  const hE=emb(horizonIdx,w['horizon_embed.weight'],16),sE=emb(sectorIdx,w['sector_embed.weight'],12);
+  const cond=new Float32Array(28);for(let i=0;i<16;i++)cond[i]=hE[i];for(let i=0;i<12;i++)cond[16+i]=sE[i];
+  let x=layerNorm(features,w['input_norm.weight'],w['input_norm.bias']);
+  x=film(x,cond,w['film.gamma_net.weight'],w['film.gamma_net.bias'],w['film.beta_net.weight'],w['film.beta_net.bias']);
+  const grps=[new Float32Array(37),new Float32Array(37),new Float32Array(37),new Float32Array(37)];
+  for(let g=0;g<4;g++)for(let d=0;d<37;d++)grps[g][d]=x[g*37+d];
+  const att=groupAttn(grps,w['group_attn.qkv.weight'],w['group_attn.qkv.bias'],w['group_attn.out.weight'],w['group_attn.out.bias'],w['group_attn.norm.weight'],w['group_attn.norm.bias']);
+  const flat=new Float32Array(148);for(let g=0;g<4;g++)for(let d=0;d<37;d++)flat[g*37+d]=att[g][d];
+  let x2=film(flat,cond,w['film2.gamma_net.weight'],w['film2.gamma_net.bias'],w['film2.beta_net.weight'],w['film2.beta_net.bias']);
+  let h=linear(x2,w['input_proj.0.weight'],w['input_proj.0.bias']);
+  h=layerNorm(h,w['input_proj.1.weight'],w['input_proj.1.bias']);for(let i=0;i<h.length;i++)h[i]=gelu(h[i]);
+  for(let b=0;b<4;b++){const p=`blocks.${b}.`;h=grBlock(h,w[p+'norm.weight'],w[p+'norm.bias'],w[p+'mlp.0.weight'],w[p+'mlp.0.bias'],w[p+'mlp.3.weight'],w[p+'mlp.3.bias'],w[p+'gate.weight'],w[p+'gate.bias'])}
+  const results=[];
+  for(let hi=0;hi<6;hi++){const p=`horizon_heads.${hi}.`;const hd=hHead(h,w[p+'bottleneck.0.weight'],w[p+'bottleneck.0.bias'],w[p+'direction.weight'],w[p+'direction.bias'],w[p+'return_mag.0.weight'],w[p+'return_mag.0.bias'],w[p+'return_mag.2.weight'],w[p+'return_mag.2.bias'],w[p+'confidence.0.weight'],w[p+'confidence.0.bias'],w[p+'confidence.2.weight'],w[p+'confidence.2.bias']);const pr=softmax(Array.from(hd.dirLogits));results.push({dirProbs:{SELL:pr[0],HOLD:pr[1],BUY:pr[2]},recommendation:pr[0]>pr[1]&&pr[0]>pr[2]?'SELL':pr[2]>pr[0]&&pr[2]>pr[1]?'BUY':'HOLD',returnPred:hd.returnPred,confidence:hd.confidence})}
+  return results
+}
+
+// ── UI ──
+const w = MODEL_WEIGHTS;
+let features = new Float32Array(148);
+let currentSector = 0;
+
+// Populate sector dropdown
+const sectorSel = document.getElementById('sectorSelect');
+SECTORS.forEach((s, i) => { const o = document.createElement('option'); o.value = i; o.textContent = s; sectorSel.appendChild(o); });
+sectorSel.value = 0;
+
+// Populate demo samples
+const sampleSel = document.getElementById('sampleSelect');
+DEMO_SAMPLES.forEach((s, i) => { const o = document.createElement('option'); o.value = i; o.textContent = s.ticker + ' (' + s.sector_name + ')'; sampleSel.appendChild(o); });
+
+// Feature sliders — show 20 key representative features
+const FEATURE_LABELS = [
+  'RSI-14','RSI-7','MACD','MACD Signal','Price vs MA20','Price vs MA50','Price vs MA200',
+  'ATR-14','Bollinger %B','Hist Vol 20d','Vol-Price Corr','OBV Slope',
+  'Volume Ratio','P/E Ratio','P/B Ratio','Profit Margin','EPS Growth','ROE',
+  'SPY Vol Regime','VIX Proxy'
+];
+const FEATURE_IDXS = [0,1,2,3,4,5,6,32,33,34,35,64,65,96,97,98,102,104,128,129];
+
+const sliderDiv = document.getElementById('featureSliders');
+FEATURE_IDXS.forEach((fi, i) => {
+  const d = document.createElement('div'); d.className = 'feat-slider';
+  d.innerHTML = `<label>${FEATURE_LABELS[i]} <span class="feat-val" id="fv${fi}">0.00</span></label><input type="range" min="-3" max="3" step="0.01" value="0" id="fs${fi}" oninput="updateFeature(${fi},this.value)">`;
+  sliderDiv.appendChild(d);
+});
+
+window.updateFeature = function(idx, val) {
+  features[idx] = parseFloat(val);
+  document.getElementById('fv' + idx).textContent = parseFloat(val).toFixed(2);
+};
+
+window.randomizeFeatures = function() {
+  for (let i = 0; i < 148; i++) features[i] = (Math.random() - 0.5) * 4;
+  FEATURE_IDXS.forEach(fi => {
+    const sl = document.getElementById('fs' + fi);
+    if (sl) { sl.value = features[fi]; document.getElementById('fv' + fi).textContent = features[fi].toFixed(2); }
+  });
+  runPrediction();
+};
+
+window.runPrediction = function() {
+  const si = parseInt(sectorSel.value);
+  currentSector = si;
+
+  // Run all 6 horizons
+  const allResults = [];
+  for (let hi = 0; hi < 6; hi++) {
+    allResults.push(predict(features, hi, si, w));
+  }
+
+  // Compute overall
+  let wBuy = 0, wSell = 0;
+  for (let hi = 0; hi < 6; hi++) {
+    const r = allResults[hi][0];
+    wBuy += WEIGHTS[HORIZONS[hi]] * r.dirProbs.BUY;
+    wSell += WEIGHTS[HORIZONS[hi]] * r.dirProbs.SELL;
+  }
+  const overall = wBuy > 0.45 ? 'BUY' : wSell > 0.40 ? 'SELL' : 'HOLD';
+
+  const overallDiv = document.getElementById('overall');
+  overallDiv.style.display = 'block';
+  const recEl = document.getElementById('overallRec');
+  recEl.textContent = overall;
+  recEl.className = 'rec ' + overall.toLowerCase();
+  document.getElementById('wBuy').textContent = (wBuy * 100).toFixed(1) + '%';
+  document.getElementById('wSell').textContent = (wSell * 100).toFixed(1) + '%';
+  document.getElementById('wBuyBar').style.width = (wBuy * 100) + '%';
+  document.getElementById('wSellBar').style.width = (wSell * 100) + '%';
+
+  // Render horizon cards
+  const container = document.getElementById('horizonCards');
+  container.innerHTML = '';
+  for (let hi = 0; hi < 6; hi++) {
+    const r = allResults[hi][0];
+    const days = HORIZON_DAYS[hi];
+    const h = HORIZONS[hi];
+    const t = THRESHOLDS[h];
+    const retPct = r.returnPred * 100;
+    const retColor = retPct >= 0 ? 'var(--green)' : 'var(--red)';
+    const retW = Math.min(100, Math.abs(retPct) * 3);
+
+    const card = document.createElement('div');
+    card.className = 'h-card';
+    card.innerHTML = `
+      <div class="h-header">
+        <div><div class="h-label">${h} Horizon</div><div style="font-size:.75rem;color:var(--dim)">${days} day${days>1?'s':''}</div></div>
+        <div class="h-rec ${r.recommendation.toLowerCase()}">${r.recommendation}</div>
+      </div>
+      <div class="prob-bar">
+        <div class="prob-sell" style="width:${r.dirProbs.SELL*100}%">${r.dirProbs.SELL>.1?(r.dirProbs.SELL*100).toFixed(0)+'%':''}</div>
+        <div class="prob-hold" style="width:${r.dirProbs.HOLD*100}%">${r.dirProbs.HOLD>.1?(r.dirProbs.HOLD*100).toFixed(0)+'%':''}</div>
+        <div class="prob-buy" style="width:${r.dirProbs.BUY*100}%">${r.dirProbs.BUY>.1?(r.dirProbs.BUY*100).toFixed(0)+'%':''}</div>
+      </div>
+      <div class="ret-bar"><div class="fill" style="width:${retW}%;background:${retColor}"></div></div>
+      <div class="h-detail">
+        <span>Return: <span class="val" style="color:${retColor}">${retPct>=0?'+':''}${retPct.toFixed(1)}%</span></span>
+        <span>Conf: <span class="val">${(r.confidence*100).toFixed(0)}%</span></span>
+      </div>
+      <div class="conf-gauge"><div class="fill" style="width:${r.confidence*100}%"></div></div>
+      <div class="h-detail" style="margin-top:4px">
+        <span>Sell < <span class="val">${t[0]}%</span></span>
+        <span>Buy > <span class="val">+${t[1]}%</span></span>
+      </div>
+    `;
+    container.appendChild(card);
+  }
+};
+
+// Sample selection
+sampleSel.addEventListener('change', function() {
+  if (this.value === '') return;
+  const s = DEMO_SAMPLES[parseInt(this.value)];
+  features = new Float32Array(s.features);
+  sectorSel.value = s.sector_idx;
+  currentSector = s.sector_idx;
+  FEATURE_IDXS.forEach(fi => {
+    const sl = document.getElementById('fs' + fi);
+    if (sl) { sl.value = features[fi]; document.getElementById('fv' + fi).textContent = features[fi].toFixed(2); }
+  });
+  runPrediction();
+});
+
+// Auto-run with first demo sample
+if (DEMO_SAMPLES.length > 0) {
+  sampleSel.value = 0;
+  sampleSel.dispatchEvent(new Event('change'));
+}
+</script>
+</body>
+</html>
